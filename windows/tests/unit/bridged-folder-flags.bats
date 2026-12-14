@@ -237,3 +237,39 @@ Users/$ME/Documents/Custom 0x10000021" ]
     # The record is gone, so Remove Windows refuses instead of copying nothing.
     [ ! -e "$DOCUMENT_COPIES" ] && [ ! -L "$DOCUMENT_COPIES" ]
 }
+
+# Once one profile's record append fails, the record must stay missing for the
+# rest of the boot so Remove Windows refuses. A later append that re-creates the
+# file would look complete and skip the first profile's catch-up copy.
+@test "a failed Documents-copies record stays dropped across later BitLocker profiles" {
+    BITLOCKER_PROFILES="$T/bitlk"
+    A="$BITLOCKER_PROFILES/Users/first/Documents"
+    B="$BITLOCKER_PROFILES/Users/second/Documents"
+    mkdir -p "$A" "$B"
+    printf 'one\n' > "$A/one.txt"
+    printf 'two\n' > "$B/two.txt"
+    HOST="$WOOTC_HOST"
+    DOCUMENT_COPIES="$T/run/documents-copies.tsv"
+    mkdir -p "$T/run"
+    # The first profile's append fails: its target directory does not exist.
+    ln -s "$T/run/missing/documents-copies.tsv" "$DOCUMENT_COPIES"
+    printf '#!/bin/sh\nexit 1\n' > "$STUBDIR/wootc-copy-windows-documents"
+    chmod +x "$STUBDIR/wootc-copy-windows-documents"
+    eval "$(sed -n '/^safe_folder_source()/,/^}/p' "$ROOT/payload/migration/wootc-mount-user-dirs")"
+    eval "$(sed -n '/^folder_flags()/,/^}/p' "$ROOT/payload/migration/wootc-mount-user-dirs")"
+    eval "$(sed -n '/^bind_profile()/,/^}/p' "$ROOT/payload/migration/wootc-mount-user-dirs")"
+    sel_on() { return 0; }
+    resolved_folder() { return 0; }
+    add_host_bookmark() { :; }
+    log() { echo "$*"; }
+    warn() { echo "$*" >&2; }
+    FOLDERS=(Documents)
+    bound=0 copied=0
+    unset DOCUMENT_COPIES_LOST
+    bind_profile "$BITLOCKER_PROFILES/Users/first/" "$ME" "$HOMEDIR" >"$T/first.log" 2>&1
+    [ ! -e "$DOCUMENT_COPIES" ] && [ ! -L "$DOCUMENT_COPIES" ]
+    # The second append would succeed now; it must stay skipped instead.
+    bind_profile "$BITLOCKER_PROFILES/Users/second/" "$ME" "$HOMEDIR" >"$T/second.log" 2>&1
+    [ ! -e "$DOCUMENT_COPIES" ] && [ ! -L "$DOCUMENT_COPIES" ]
+    grep -q "could not record the Documents copy" "$T/first.log"
+}

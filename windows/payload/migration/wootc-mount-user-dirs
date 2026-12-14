@@ -481,12 +481,16 @@ bind_profile() {
         if [[ "$folder" == Documents && -n "$BITLOCKER_PROFILES" && "$src" == "$BITLOCKER_PROFILES"/* ]]; then
             # Recorded before the copy: a copy that fails here is retried by
             # "Remove Windows", which refuses while it still fails. A record
-            # that cannot be written is dropped instead: Remove Windows reads a
-            # missing record on an open BitLocker C: as "the copies are
-            # unknown" and refuses, where a shorter record would skip them.
-            if ! printf '%s\t%s\t%s\t%s\n' "$luser" "$home" "$src" "$winprofile" >> "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}"; then
-                warn "could not record the Documents copy of $luser for Remove Windows"
-                rm -f -- "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}"
+            # that cannot be written is dropped and stays missing for this
+            # boot: Remove Windows reads a missing record on an open BitLocker
+            # C: as "the copies are unknown" and refuses, where a shorter
+            # record would skip the profiles it does not list.
+            if [[ -z "${DOCUMENT_COPIES_LOST:-}" ]]; then
+                if ! printf '%s\t%s\t%s\t%s\n' "$luser" "$home" "$src" "$winprofile" >> "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}"; then
+                    warn "could not record the Documents copy of $luser for Remove Windows"
+                    rm -f -- "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}"
+                    DOCUMENT_COPIES_LOST=1
+                fi
             fi
             copy_helper=""
             if [[ -x /var/usrlocal/bin/wootc-copy-windows-documents ]]; then
