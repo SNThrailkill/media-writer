@@ -480,9 +480,14 @@ bind_profile() {
         # folders keep their existing read-only passthrough behavior.
         if [[ "$folder" == Documents && -n "$BITLOCKER_PROFILES" && "$src" == "$BITLOCKER_PROFILES"/* ]]; then
             # Recorded before the copy: a copy that fails here is retried by
-            # "Remove Windows", which refuses while it still fails.
-            printf '%s\t%s\t%s\t%s\n' "$luser" "$home" "$src" "$winprofile" >> "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}" ||
+            # "Remove Windows", which refuses while it still fails. A record
+            # that cannot be written is dropped instead: Remove Windows reads a
+            # missing record on an open BitLocker C: as "the copies are
+            # unknown" and refuses, where a shorter record would skip them.
+            if ! printf '%s\t%s\t%s\t%s\n' "$luser" "$home" "$src" "$winprofile" >> "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}"; then
                 warn "could not record the Documents copy of $luser for Remove Windows"
+                rm -f -- "${DOCUMENT_COPIES:-/run/wootc/documents-copies.tsv}"
+            fi
             copy_helper=""
             if [[ -x /var/usrlocal/bin/wootc-copy-windows-documents ]]; then
                 copy_helper=/var/usrlocal/bin/wootc-copy-windows-documents

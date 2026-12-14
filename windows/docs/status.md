@@ -210,7 +210,10 @@ passed it in this repository yet (not run).
   --final` compares each Windows document with the copies in Linux. It
   copies each file that has no identical copy into a new folder of
   Documents. It does not change Linux files. If the copy fails, the removal
-  stops, and Windows stays.
+  stops, and Windows stays. The bridge writes down each copy it starts. It
+  drops that record when it cannot write it. A boot with an open BitLocker
+  C: and no record stops the removal. That boot cannot know which copies
+  failed, so Windows would go before the catch-up.
 - On a boot without Windows, it deletes C: and the MSR in one GPT write. This
   is the commit point. It identifies each partition by the room receipt and
   by its GPT type. It refuses a partition that is in use.

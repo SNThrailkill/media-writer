@@ -207,3 +207,33 @@ Users/$ME/Documents/Custom 0x10000021" ]
     # The copy failed: Documents is neither copied nor bound.
     ! grep -q "mount --bind $B" "$CALLS"
 }
+
+# A record that cannot be written must not read as "nothing was copied":
+# "Remove Windows" refuses an open BitLocker C: with no record, and a half
+# record would let it skip the Documents folders it does not list.
+@test "a Documents copy whose record cannot be written drops the record" {
+    BITLOCKER_PROFILES="$T/bitlk"
+    B="$BITLOCKER_PROFILES/Users/fixture/Documents"
+    mkdir -p "$B"
+    printf 'report\n' > "$B/report.txt"
+    HOST="$WOOTC_HOST"
+    DOCUMENT_COPIES="$T/run/documents-copies.tsv"
+    mkdir -p "$T/run"
+    # Appending through this link fails: its target directory does not exist.
+    ln -s "$T/run/missing/documents-copies.tsv" "$DOCUMENT_COPIES"
+    eval "$(sed -n '/^safe_folder_source()/,/^}/p' "$ROOT/payload/migration/wootc-mount-user-dirs")"
+    eval "$(sed -n '/^folder_flags()/,/^}/p' "$ROOT/payload/migration/wootc-mount-user-dirs")"
+    eval "$(sed -n '/^bind_profile()/,/^}/p' "$ROOT/payload/migration/wootc-mount-user-dirs")"
+    sel_on() { return 0; }
+    resolved_folder() { return 0; }
+    add_host_bookmark() { :; }
+    log() { echo "$*"; }
+    warn() { echo "$*" >&2; }
+    FOLDERS=(Documents)
+    bound=0 copied=0
+    run bind_profile "$BITLOCKER_PROFILES/Users/fixture/" "$ME" "$HOMEDIR"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"could not record the Documents copy"* ]]
+    # The record is gone, so Remove Windows refuses instead of copying nothing.
+    [ ! -e "$DOCUMENT_COPIES" ] && [ ! -L "$DOCUMENT_COPIES" ]
+}

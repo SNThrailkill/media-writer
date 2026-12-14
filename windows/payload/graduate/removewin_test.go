@@ -989,6 +989,11 @@ func TestBitLockerRemovalRefusesWhileDocumentsAreNotCopied(t *testing.T) {
 		"the record is damaged": func(fx *rwFixture) {
 			writeFile(t, fx.path(rwDocumentCopies), []byte("alice\trelative/home\n"))
 		},
+		// The bridge writes the record before every copy and drops it when it
+		// cannot write it, so no record with C: open means the copies are
+		// unknown. Without this refusal, nothing would be copied and C: would
+		// go with the Windows edits made after the first copy.
+		"the record is missing": func(fx *rwFixture) {},
 	}
 	for name, change := range cases {
 		t.Run(name, func(t *testing.T) {

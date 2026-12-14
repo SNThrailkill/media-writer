@@ -847,6 +847,18 @@ func (r *removeWindows) finishDocumentCopies(ms []mountEntry, cdevs map[string]b
 	if err != nil {
 		return err
 	}
+	// The bridge writes the record at every boot, before it copies, and
+	// drops it when it cannot write it. So a record missing while an
+	// unlocked BitLocker C: is open means nobody knows which copies this
+	// boot made or failed: a copy that was never recorded would skip the
+	// catch-up below. Refuse; the next start writes the record again.
+	if _, serr := os.Stat(r.p(rwDocumentCopies)); os.IsNotExist(serr) {
+		for _, m := range ms {
+			if cdevs[m.MajMin] && strings.HasPrefix(m.Source, "/dev/mapper/wootc-bitlk-") {
+				return refuse("the record of the Windows Documents copies is missing on this start; nothing was deleted")
+			}
+		}
+	}
 	for _, c := range copies {
 		if m, ok := mountOf(ms, c.Source); !ok || !cdevs[m.MajMin] {
 			return refuse("the Windows Documents of %s (%s) cannot be read on this start; nothing was deleted", c.User, c.Source)
