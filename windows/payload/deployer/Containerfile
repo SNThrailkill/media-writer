@@ -27,7 +27,7 @@ RUN dnf install -y \
 
 # ── Build fisherman statically ──────────────────────────────────────────────
 # Fisherman is a Go binary — build it statically so it needs no runtime deps.
-FROM docker.io/library/golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS gobuilder
+FROM docker.io/library/golang:1.27@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS gobuilder
 COPY fisherman /src/fisherman
 COPY payload/ntfs-state-write /src/ntfs-state-write
 COPY payload/json-check /src/json-check
